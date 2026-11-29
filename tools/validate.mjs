@@ -11,7 +11,8 @@
  *
  * 退出码：0 = 通过，1 = 有错误
  */
-import { listGames, loadGame, enumeratePaths, MAX_PATHS } from './lib.mjs';
+import { listGames, loadGame, countPaths, exploreStates, extremeStats } from './lib.mjs';
+import { enumeratePaths, MAX_PATHS } from './lib-rich.mjs';
 
 const C = {
   ok: s => `\x1b[32m${s}\x1b[0m`,
@@ -184,20 +185,44 @@ function validateGame(id) {
   const orphans = nodeIds.filter(n => !seen.has(n));
   if (orphans.length) errors.push(`这些节点走不到：${orphans.join(', ')}`);
 
-  // ---------- 路径穷举 ----------
-  const pathMode = (story.meta && story.meta.pathMode) || 'full';
-  const dedupe = pathMode === 'state';
-  const beam = pathMode === 'beam' ? (story.meta.pathBeam || 120) : 0;
-  const sample = pathMode === 'sample' ? (story.meta.pathSamples || 5000) : 0;
-  const { results, usedChoices, cycles, truncated } = enumeratePaths(story, { dedupe, beam, sample });
+  // ---------- 路径 / 状态空间 ----------
+  const useStateGraph = !(story.meta && (story.meta.pathMode || story.meta.rich));
+  let results, usedChoices, cycles, truncated, states = 0, paths = null, mode = 'full', ex = null;
+
+  if (useStateGraph) {
+    paths = countPaths(story);
+    const stateRun = exploreStates(story);
+    results = stateRun.results;
+    usedChoices = stateRun.usedChoices;
+    cycles = stateRun.cycles;
+    truncated = stateRun.truncated;
+    states = stateRun.states;
+    ex = extremeStats(story);
+    mode = 'state-graph';
+    if (truncated) warns.push(`状态空间超过 ${states} 个，只遍历了前面一部分，结论可能不完整`);
+    if (paths.truncated) warns.push(`通关路径超过 ${paths.count} 条（已按量级截断，不影响结局可达性检查）`);
+  } else {
+    const pathMode = (story.meta && story.meta.pathMode) || 'full';
+    const dedupe = pathMode === 'state';
+    const beam = pathMode === 'beam' ? (story.meta.pathBeam || 120) : 0;
+    const sample = pathMode === 'sample' ? (story.meta.pathSamples || 5000) : 0;
+    const run = enumeratePaths(story, { dedupe, beam, sample });
+    results = run.results;
+    usedChoices = run.usedChoices;
+    cycles = run.cycles;
+    truncated = run.truncated;
+    paths = { count: results.length, truncated };
+    states = results.length;
+    mode = sample ? 'sample' : (beam ? 'beam' : (dedupe ? 'state' : 'full'));
+    if (truncated) warns.push(`通关${beam ? '采样' : (dedupe ? '状态' : '路径')}超过 ${MAX_PATHS} 条，只枚举了前面一部分，结论可能不完整`);
+    if (beam) warns.push(`路径数为采样结果（每节点最多 ${beam} 个状态），数值范围可能有少量偏差`);
+    if (sample) warns.push(`路径数为 ${sample} 次随机采样，数值范围与选项覆盖可能有少量偏差`);
+  }
 
   if (cycles.length) {
     const uniq = [...new Set(cycles)];
     errors.push(`检测到环（引擎不支持循环）：${uniq[0]}`);
   }
-  if (truncated) warns.push(`通关${beam ? '采样' : (dedupe ? '状态' : '路径')}超过 ${MAX_PATHS} 条，只枚举了前面一部分，结论可能不完整`);
-  if (beam) warns.push(`路径数为采样结果（每节点最多 ${beam} 个状态），数值范围可能有少量偏差`);
-  if (sample) warns.push(`路径数为 ${sample} 次随机采样，数值范围与选项覆盖可能有少量偏差`);
 
   const endings = Object.entries(nodes).filter(([, n]) => n.ending);
   const hit = new Map();
@@ -226,19 +251,21 @@ function validateGame(id) {
   const ranges = {};
   if (results.length) {
     for (const k of statKeys) {
-      let lo = Infinity, hi = -Infinity;
+      let lo = ex ? ex[k].min : Infinity;
+      let hi = ex ? ex[k].max : -Infinity;
       for (const r of results) {
         const v = r.stats[k];
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       }
+      if (!Number.isFinite(lo)) lo = 0;
+      if (!Number.isFinite(hi)) hi = 0;
       ranges[k] = [lo, hi];
     }
   }
 
   return { id, title: story.meta.title, errors, warns, stats: {
-    nodes: nodeIds.length, endings, hit, results, ranges, truncated,
-    dedupe, beam, sample, mode: (beam || sample) ? 'sample' : (dedupe ? 'state' : 'full')
+    nodes: nodeIds.length, endings, hit, results, ranges, truncated, paths, states, mode
   } };
 }
 
@@ -261,8 +288,14 @@ for (const id of targets) {
   if (s) {
     console.log(C.ok(`  ✓ 结构  `) + C.dim(`${s.nodes} 个节点 / ${s.endings.length} 个结局`));
     const reach = s.truncated ? '（截断）' : '';
-    var modeLabel = s.mode === 'sample' ? '采样' : (s.mode === 'state' ? '状态' : '路径');
-    console.log(C.ok(`  ✓ ${modeLabel}  `) + C.dim(`${s.results.length} 条通关${modeLabel}${reach}`));
+    if (s.mode === 'state-graph') {
+      const plus = s.paths.truncated ? '+' : '';
+      console.log(C.ok(`  ✓ 路径  `) + C.dim(`${s.paths.count}${plus} 条通关路径`));
+      console.log(C.ok(`  ✓ 状态  `) + C.dim(`${s.states} 个去重状态${s.truncated ? '（截断）' : ''}`));
+    } else {
+      const modeLabel = s.mode === 'sample' ? '采样' : (s.mode === 'state' ? '状态' : '路径');
+      console.log(C.ok(`  ✓ ${modeLabel}  `) + C.dim(`${s.results.length} 条通关${modeLabel}${reach}`));
+    }
     const list = s.endings
       .map(([, n]) => `${n.ending.title}(${s.hit.get(n.ending.title) || 0})`)
       .join('  ');
