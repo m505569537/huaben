@@ -22,7 +22,7 @@ const C = {
 };
 
 const RESERVED = new Set([
-  'has', 'true', 'false', 'null', 'undefined', 'typeof', 'new', 'void',
+  'has', 'item', 'rel', 'rep', 'true', 'false', 'null', 'undefined', 'typeof', 'new', 'void',
   'in', 'of', 'this', 'NaN', 'Infinity',
 ]);
 
@@ -51,6 +51,12 @@ function validateGame(id) {
 
   // ---------- 基本字段 ----------
   if (!story.meta || !story.meta.title) errors.push('meta.title 缺失');
+  if (story.meta && story.meta.seal != null && typeof story.meta.seal !== 'string')
+    errors.push('meta.seal 应该是字符串');
+  if (story.meta && story.meta.realm != null && typeof story.meta.realm !== 'string')
+    errors.push('meta.realm 应该是字符串');
+  if (story.meta && story.meta.age != null && typeof story.meta.age !== 'number')
+    errors.push('meta.age 应该是数字');
   if (!Array.isArray(story.stats) || !story.stats.length) errors.push('stats 缺失或为空');
   for (const s of story.stats || []) {
     if (typeof s.init !== 'number') errors.push(`数值「${s.key}」缺少 init`);
@@ -73,6 +79,14 @@ function validateGame(id) {
       else if (!nodes[t]) errors.push(`「${nid}」指向不存在的节点「${t}」`);
     }
 
+    // 走向图标注（可选字段）
+    if (n.map != null && typeof n.map !== 'boolean')
+      errors.push(`「${nid}」的 map 应该是布尔值`);
+    if (n.mapTitle != null && typeof n.mapTitle !== 'string')
+      errors.push(`「${nid}」的 mapTitle 应该是字符串`);
+    if (n.event != null && typeof n.event !== 'string')
+      errors.push(`「${nid}」的 event 应该是字符串`);
+
     if (n.ending) {
       if (n.choices || n.next) warns.push(`「${nid}」是结局节点，同时写了出口，出口会被忽略`);
       if (!n.ending.title) errors.push(`结局「${nid}」缺少 title`);
@@ -92,6 +106,21 @@ function validateGame(id) {
           if (!Array.isArray(eff.flags)) errors.push(`${where} 的 flags 应该是数组`);
           continue;
         }
+        if (k === 'items' || k === 'relations' || k === 'rep') {
+          const box = eff[k];
+          if (!box || typeof box !== 'object' || Array.isArray(box)) {
+            errors.push(`${where} 的 ${k} 应该是对象`);
+          } else {
+            for (const n of Object.keys(box)) {
+              if (typeof box[n] !== 'number') errors.push(`${where} 的 ${k}.${n} 应该是数字`);
+            }
+          }
+          continue;
+        }
+        if (k === 'realm') {
+          if (typeof eff[k] !== 'string') errors.push(`${where} 的 realm 应该是字符串`);
+          continue;
+        }
         if (typeof eff[k] === 'number') {
           if (!statKeys.includes(k)) errors.push(`${where} 用了未定义的数值「${k}」`);
         } else if (typeof eff[k] !== 'boolean') {
@@ -99,13 +128,40 @@ function validateGame(id) {
         }
       }
     };
+    if (n.variants != null) {
+      if (!Array.isArray(n.variants)) {
+        errors.push(`「${nid}」的 variants 应该是数组`);
+      } else {
+        n.variants.forEach((v, i) => {
+          if (!v || typeof v !== 'object' || typeof v.text !== 'string' || !v.text)
+            errors.push(`「${nid}」第 ${i + 1} 条 variants 缺少 text`);
+          if (v && v.replace != null && typeof v.replace !== 'boolean')
+            errors.push(`「${nid}」第 ${i + 1} 条 variants 的 replace 应该是布尔值`);
+          if (v && v.require) {
+            try {
+              new Function('has', 'item', 'rel', 'rep', ...statKeys, 'return (' + v.require + ')');
+            } catch (e) {
+              errors.push(`「${nid}」第 ${i + 1} 条 variants 的 require 语法错误：${v.require}`);
+            }
+            for (const t of idTokens(v.require)) {
+              if (!statKeys.includes(t)) errors.push(`「${nid}」第 ${i + 1} 条 variants 的 require 引用了不存在的名字「${t}」`);
+            }
+          }
+        });
+      }
+    }
+
     checkEff(n.effect, `「${nid}」effect`);
     (n.choices || []).forEach((c, i) => {
       if (!c.text) errors.push(`「${nid}」第 ${i + 1} 个选项缺少 text`);
+      if (c.mapText != null && typeof c.mapText !== 'string')
+        errors.push(`「${nid}」第 ${i + 1} 个选项的 mapText 应该是字符串`);
+      if (c.event != null && typeof c.event !== 'string')
+        errors.push(`「${nid}」第 ${i + 1} 个选项的 event 应该是字符串`);
       checkEff(c.effect, `「${nid}」第 ${i + 1} 个选项的 effect`);
       if (c.require) {
         try {
-          new Function('has', ...statKeys, 'return (' + c.require + ')');
+          new Function('has', 'item', 'rel', 'rep', ...statKeys, 'return (' + c.require + ')');
         } catch (e) {
           errors.push(`「${nid}」第 ${i + 1} 个选项的 require 语法错误：${c.require}`);
         }
@@ -129,13 +185,19 @@ function validateGame(id) {
   if (orphans.length) errors.push(`这些节点走不到：${orphans.join(', ')}`);
 
   // ---------- 路径穷举 ----------
-  const { results, usedChoices, cycles, truncated } = enumeratePaths(story);
+  const pathMode = (story.meta && story.meta.pathMode) || 'full';
+  const dedupe = pathMode === 'state';
+  const beam = pathMode === 'beam' ? (story.meta.pathBeam || 120) : 0;
+  const sample = pathMode === 'sample' ? (story.meta.pathSamples || 5000) : 0;
+  const { results, usedChoices, cycles, truncated } = enumeratePaths(story, { dedupe, beam, sample });
 
   if (cycles.length) {
     const uniq = [...new Set(cycles)];
     errors.push(`检测到环（引擎不支持循环）：${uniq[0]}`);
   }
-  if (truncated) warns.push(`通关路径超过 ${MAX_PATHS} 条，只枚举了前面一部分，结论可能不完整`);
+  if (truncated) warns.push(`通关${beam ? '采样' : (dedupe ? '状态' : '路径')}超过 ${MAX_PATHS} 条，只枚举了前面一部分，结论可能不完整`);
+  if (beam) warns.push(`路径数为采样结果（每节点最多 ${beam} 个状态），数值范围可能有少量偏差`);
+  if (sample) warns.push(`路径数为 ${sample} 次随机采样，数值范围与选项覆盖可能有少量偏差`);
 
   const endings = Object.entries(nodes).filter(([, n]) => n.ending);
   const hit = new Map();
@@ -164,12 +226,20 @@ function validateGame(id) {
   const ranges = {};
   if (results.length) {
     for (const k of statKeys) {
-      const vals = results.map(r => r.stats[k]);
-      ranges[k] = [Math.min(...vals), Math.max(...vals)];
+      let lo = Infinity, hi = -Infinity;
+      for (const r of results) {
+        const v = r.stats[k];
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      ranges[k] = [lo, hi];
     }
   }
 
-  return { id, title: story.meta.title, errors, warns, stats: { nodes: nodeIds.length, endings, hit, results, ranges, truncated } };
+  return { id, title: story.meta.title, errors, warns, stats: {
+    nodes: nodeIds.length, endings, hit, results, ranges, truncated,
+    dedupe, beam, sample, mode: (beam || sample) ? 'sample' : (dedupe ? 'state' : 'full')
+  } };
 }
 
 // ------------------------------ 输出 ------------------------------
@@ -191,7 +261,8 @@ for (const id of targets) {
   if (s) {
     console.log(C.ok(`  ✓ 结构  `) + C.dim(`${s.nodes} 个节点 / ${s.endings.length} 个结局`));
     const reach = s.truncated ? '（截断）' : '';
-    console.log(C.ok(`  ✓ 路径  `) + C.dim(`${s.results.length} 条通关路径${reach}`));
+    var modeLabel = s.mode === 'sample' ? '采样' : (s.mode === 'state' ? '状态' : '路径');
+    console.log(C.ok(`  ✓ ${modeLabel}  `) + C.dim(`${s.results.length} 条通关${modeLabel}${reach}`));
     const list = s.endings
       .map(([, n]) => `${n.ending.title}(${s.hit.get(n.ending.title) || 0})`)
       .join('  ');

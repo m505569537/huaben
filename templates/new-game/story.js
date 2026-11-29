@@ -28,12 +28,13 @@ const STORY = {
   nodes: {
     a1: {
       chapter: '第一章 · 开端',
+      mapTitle: '开端',
       text: `正文写在这里。空行就是分段。
 
 建议每个节点 120–220 字。超过 250 字手机上要滚动，节奏就散了。`,
       choices: [
-        { text: '第一个选项', next: 'a2', effect: { 好感: 2 } },
-        { text: '第二个选项', next: 'a3', effect: { 金钱: -20, flags: ['钥匙'] } },
+        { text: '第一个选项', next: 'a2', effect: { 好感: 2 }, mapText: '选一' },
+        { text: '第二个选项', next: 'a3', effect: { 金钱: -20, flags: ['钥匙'] }, mapText: '选二', event: '拿到钥匙' },
       ],
     },
 
@@ -53,6 +54,7 @@ const STORY = {
     // 最终抉择：用条件锁区分结局
     z1: {
       chapter: '最终章 · 抉择',
+      mapTitle: '最终抉择',
       text: `做决定吧。
 
 注意：每个决策节点必须留一条**不带 require** 的选项兜底，否则玩家可能卡死。`,
@@ -62,6 +64,7 @@ const STORY = {
           next: 'end_good',
           require: "has('钥匙') && 金钱>=30",
           hint: '需 钥匙 · 金钱 30',
+          mapText: '带钥匙走',
         },
         { text: '留下来。', next: 'end_bad' },
       ],

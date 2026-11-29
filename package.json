@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "./serve.sh",
     "validate": "node tools/validate.mjs",
+    "audit": "node tools/audit-choices.mjs",
     "build": "node tools/build.mjs",
     "check": "node tools/validate.mjs && node tools/build.mjs",
     "new": "node tools/new-game.mjs"

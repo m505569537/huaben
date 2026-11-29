@@ -15,7 +15,7 @@
   <!-- 封面 -->
   <section class="screen is-on" id="scr-title">
     <p class="warnbar" id="warnbar" hidden></p>
-    <div class="seal">知微</div>
+    <div class="seal" id="seal"></div>
     <h1 class="title" id="t-title">知微</h1>
     <p class="title-sub" id="t-sub"></p>
     <div class="rule"></div>
@@ -39,6 +39,7 @@
     </div>
     <div class="toolbar">
       <button class="btn-ghost" id="btn-log">回看</button>
+      <button class="btn-ghost" id="btn-map">走向</button>
       <button class="btn-ghost" id="btn-code">存档</button>
       <button class="btn-ghost" id="btn-home">封面</button>
     </div>
@@ -50,13 +51,43 @@
       <div class="end-label" id="end-label"></div>
       <h2 class="end-title" id="end-title"></h2>
       <div class="end-rank" id="end-rank"></div>
+      <button class="end-jump" id="btn-end-recap" type="button" hidden>这一局为什么走到这里？</button>
       <div class="end-prose" id="end-text"></div>
       <div class="end-comment" id="end-comment"></div>
+      <div class="end-recap" id="end-recap" hidden></div>
       <div class="end-progress" id="end-progress"></div>
       <div class="end-acts">
         <button class="btn-primary" id="btn-again">再来一次</button>
+        <button class="btn-ghost" id="btn-end-map">查看走向图</button>
         <button class="btn-ghost" id="btn-end-home">回封面</button>
       </div>
+    </div>
+  </section>
+
+  <!-- 故事走向图 -->
+  <section class="screen" id="scr-map">
+    <div class="map-head">
+      <button class="map-back" id="btn-map-close" type="button">‹ 返回</button>
+      <div class="map-head-mid">
+        <div class="map-title">故事走向图</div>
+        <div class="map-sub" id="map-sub"></div>
+      </div>
+      <button class="map-toggle" id="btn-map-branches" type="button" aria-pressed="true">收起分支</button>
+      <button class="map-toggle" id="btn-map-spoiler" type="button" aria-pressed="false">剧透</button>
+    </div>
+    <div class="map-legend">
+      <span><i class="lg lg-cur"></i>本局</span>
+      <span><i class="lg lg-seen"></i>已走过</span>
+      <span><i class="lg lg-lock"></i>未解锁</span>
+      <span><i class="lg lg-key"></i>关键事件</span>
+    </div>
+    <div class="map-body" id="map-body">
+      <div class="map-canvas" id="map-canvas"></div>
+    </div>
+    <div class="map-foot">
+      <button class="btn-ghost" id="btn-map-mode" type="button">只看本局</button>
+      <span class="map-tip">每个选项一张分支卡 · 点卡片看结果</span>
+      <button class="btn-ghost" id="btn-map-locate" type="button">定位</button>
     </div>
   </section>
 
@@ -85,6 +116,24 @@
       <button class="btn-primary code-btn" id="btn-load-code">载 入</button>
       <p class="code-msg" id="code-msg"></p>
     </div>
+  </div>
+
+  <!-- 人物 · 行囊 -->
+  <div class="sheet" id="char-sheet">
+    <div class="sheet-head">
+      <span>人 物 · 行 囊</span>
+      <button class="btn-ghost" id="btn-char-sheet-close">收起</button>
+    </div>
+    <div class="sheet-body" id="char-sheet-body"></div>
+  </div>
+
+  <!-- 走向图节点详情 -->
+  <div class="sheet" id="map-sheet">
+    <div class="sheet-head">
+      <span id="map-sheet-title">节点详情</span>
+      <button class="btn-ghost" id="btn-map-sheet-close">收起</button>
+    </div>
+    <div class="sheet-body" id="map-sheet-body"></div>
   </div>
 
   <div id="toasts"></div>
