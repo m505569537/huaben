@@ -1,5 +1,8 @@
+// 自动生成，不要手改。
+// 源文件：PROLOGUE-DRAFT.md / CHAPTER-01-DRAFT.md / CHAPTER-02-DRAFT.md
+// 生成：npm run gen:renjian（python3 tools/convert-renjian.py）
 const STORY = {
-  meta: {title: "人间问道", subtitle: "三千世界，四方天地。他是陆家除名的弃子。", tagline: "修仙 · 问心 · 人间烟火", version: "0.1", seal: "问", realm: "凡人", age: 19, theme: "paper", startLabel: "入 山", pathMode: "sample", pathSamples: 5000},
+  meta: {title: "人间问道", subtitle: "三千世界，四方天地。他是陆家除名的弃子。", tagline: "修仙 · 问心 · 人间烟火", version: "0.1", seal: "问", realm: "凡人", age: 19, theme: "paper", startLabel: "入 山", pathMode: "sample", pathSamples: 5000, zhiSeeds: {执雨: ["抹碑", "问井", "听雨", "修屋顶", "看过旧宅"], 执人: ["托酒", "问过坟", "坦白", "帮苏晚", "一起找孩子", "买下旧宅", "问苏晚过去"], 执剑: ["作证", "修井", "先救孩子", "救青崖宗弟子", "先验伤"], 执诺: ["多谢成全", "托酒", "留下", "让见雪回去"], 无执: ["沉默", "没回头", "没管", "想走", "问山", "没去旧宅"]}},
   stats: [{key: "修为", init: 0, min: 0, max: 100, color: "#7fa88f"}, {key: "道心", init: 50, min: 0, max: 100, color: "#d3b073"}, {key: "灵石", init: 0, min: 0, max: 9999, color: "#a9906a", bar: false}],
   characters: [{key: "苏晚", meet: "见过·苏晚"}, {key: "老周", meet: "见过·老周"}, {key: "陆见雪", meet: "见过·陆见雪"}, {key: "沈青梧", meet: "见过·沈青梧"}, {key: "阿石", meet: "见过·阿石"}, {key: "裴照", meet: "见过·裴照"}],
   start: 'p1',
@@ -1007,7 +1010,10 @@ const STORY = {
 “往东三丈。”你说，“石头底下。”
 
 沈青梧看了你一眼，没问，直接跳了下去。`,
-      next: "c2_17",
+      choices: [
+        { text: "再听一次。", next: "c2_17", require: "道心>=55", hint: "需 道心 55", result: "你闭上眼，又听了一息。裂口下面还有第二道空腔，水正从那里往回灌。", effect: {flags: ["听见第二裂口"], 道心: 2} },
+        { text: "已经够了，先堵裂口。", next: "c2_17", result: "你睁开眼，把位置告诉沈青梧。", effect: {flags: ["没再听"]} },
+      ],
     },
     c2_17: {
       chapter: "第二章 · 山雨",
@@ -1020,6 +1026,7 @@ const STORY = {
 
 你吸了一口气。那口气是凉的，顺着喉咙下去，在丹田里转了一圈。`,
       effect: {realm: "引气", 修为: 5},
+      variants: [{require: "has('听见第二裂口')", text: "你知道裂口下面还有第二道空腔，水会从那里往回灌。你把这个也说了。"}, {require: "has('没再听')", text: "你没有再听。你只说了一个位置，剩下的交给沈青梧。"}],
       next: "c2_18",
     },
     c2_18: {

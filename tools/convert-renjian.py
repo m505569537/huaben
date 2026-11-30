@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+import re, json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GAME = ROOT / 'games' / 'renjian'
+
+files = [
+    ('PROLOGUE-DRAFT.md', 'p', '序章 · 除名'),
+    ('CHAPTER-01-DRAFT.md', 'c1_', '第一章 · 青溪'),
+    ('CHAPTER-02-DRAFT.md', 'c2_', '第二章 · 山雨'),
+]
+
+STATS = {'修为', '道心', '灵石'}
+RELATIONS = {'苏晚', '老周', '陆见雪', '沈青梧', '阿石', '裴照'}
+
+def js(v):
+    return json.dumps(v, ensure_ascii=False)
+
+def parse_obj(s):
+    # { 苏晚: 1 } -> {"苏晚": 1}
+    s = s.strip()
+    s = re.sub(r'([{,]\s*)([\u4e00-\u9fa5A-Za-z_][\w\u4e00-\u9fa5]*)(\s*:)', r'\1"\2"\3', s)
+    s = s.replace("'", '"')
+    s = re.sub(r':\s*\+', ': ', s)
+    return json.loads(s)
+
+def parse_effect_snippets(line):
+    eff = {}
+    for code in re.findall(r'`([^`]+)`', line):
+        code = code.strip()
+        if code.startswith('next:'):
+            continue
+        m = re.match(r'^(items|relations|rep):\s*(\{.*\})\s*$', code)
+        if m:
+            eff[m.group(1)] = parse_obj(m.group(2))
+            continue
+        m = re.match(r'^flags:\s*(\[.*\])\s*$', code)
+        if m:
+            eff.setdefault('flags', [])
+            for f in parse_obj(m.group(1)):
+                if f not in eff['flags']:
+                    eff['flags'].append(f)
+            continue
+        m = re.match(r'^([^\s]+)\s*([+-]\d+)$', code)
+        if m:
+            k, d = m.group(1), int(m.group(2))
+            if k in STATS:
+                eff[k] = eff.get(k, 0) + d
+            elif k in RELATIONS:
+                eff.setdefault('relations', {})
+                eff['relations'][k] = eff['relations'].get(k, 0) + d
+            elif k in ('镇民', '青溪镇'):
+                eff.setdefault('rep', {})
+                eff['rep']['青溪镇'] = eff['rep'].get('青溪镇', 0) + d
+            else:
+                # unknown bare stat; skip
+                pass
+    return eff
+
+MAP_TITLES = {
+    'p1':'问根台','p3':'测灵碑','p4':'祖例','p5':'按例','p6':'除名','p7':'收玉',
+    'p8':'父亲','p9':'三十两','p10':'青梅酒','p11':'山门','p12':'见雪','p13':'披风',
+    'p14':'下山','p15':'山脚','p16':'青溪镇','p17':'井边','p18':'晚来',
+    'c1_3':'留下','c1_5':'铜钱','c1_8':'账本','c1_9':'水鬼','c1_12':'井边',
+    'c1_13':'听井','c1_16':'裂缝','c1_19':'起疑','c1_20':'老周的面','c1_21':'面',
+    'c1_22':'苏晚的过去','c1_24':'坦白','c1_27':'公审','c1_31':'雨夜',
+    'c1_33a':'旧宅','c1_34':'去留','c1_37':'镇口',
+    'c2_1':'阿石','c2_3':'信不信','c2_6':'洪水前','c2_10':'救人',
+    'c2_14':'帮不帮','c2_15':'后山','c2_17':'引气','c2_18':'藏不藏',
+    'c2_19':'下山','c2_20':'陆家','c2_21':'上山','c2_23':'去留',
+    'c2_25':'青崖宗','c2_27':'洗剑池','c2_28':'剑的断处','c2_29':'裴照',
+    'c2_30':'问什么','c2_31':'夜谈','c2_32':'练气',
+}
+
+def parse_file(name, chapter):
+    path = GAME / name
+    lines = path.read_text().splitlines()
+    nodes = {}
+    i = 0
+    while i < len(lines):
+        m = re.match(r'^## (p\d+|c1_[0-9a-z]+|c2_[0-9a-z]+)\s*$', lines[i])
+        if not m:
+            i += 1
+            continue
+        nid = m.group(1)
+        i += 1
+        body = []
+        while i < len(lines) and not lines[i].startswith('## '):
+            body.append(lines[i])
+            i += 1
+        # split text / choices / next
+        text_lines = []
+        choices = []
+        node_next = None
+        node_variants = None
+        j = 0
+        while j < len(body):
+            line = body[j]
+            if line.strip() == '`choices:`':
+                j += 1
+                while j < len(body):
+                    cm = re.match(r'^\d+\.\s+\*\*(.+)\*\*\s*$', body[j])
+                    if cm:
+                        ctext = cm.group(1).strip()
+                        j += 1
+                        eff = {}
+                        cnext = None
+                        creq = None
+                        chint = None
+                        cresult = None
+                        while j < len(body) and not re.match(r'^\d+\.\s+\*\*', body[j]):
+                            bl = body[j]
+                            nm = re.search(r'`next:\s*([^`]+)`', bl)
+                            if nm:
+                                cnext = nm.group(1).strip()
+                            for code in re.findall(r'`([^`]+)`', bl):
+                                code = code.strip()
+                                rm = re.match(r'require:\s*(.+)$', code)
+                                if rm:
+                                    creq = rm.group(1).strip()
+                                    if len(creq) >= 2 and creq[0] == creq[-1] and creq[0] in "'\"":
+                                        creq = creq[1:-1]
+                                hm = re.match(r'hint:\s*(.+)$', code)
+                                if hm:
+                                    chint = hm.group(1).strip()
+                                    if len(chint) >= 2 and chint[0] == chint[-1] and chint[0] in "'\"":
+                                        chint = chint[1:-1]
+                                rm2 = re.match(r'result:\s*(.+)$', code)
+                                if rm2:
+                                    cresult = rm2.group(1).strip()
+                                    if len(cresult) >= 2 and cresult[0] == cresult[-1] and cresult[0] in "'\"":
+                                        cresult = cresult[1:-1]
+                            eff.update(parse_effect_snippets(bl))
+                            j += 1
+                        choice = {'text': ctext, 'next': cnext, 'effect': eff}
+                        if creq:
+                            choice['require'] = creq
+                        if chint:
+                            choice['hint'] = chint
+                        if cresult:
+                            choice['result'] = cresult
+                        choices.append(choice)
+                    else:
+                        j += 1
+                break
+            vm = re.match(r'^`variants:\s*(.*)`\s*$', line.strip())
+            if vm:
+                node_variants = json.loads(vm.group(1))
+                j += 1
+                continue
+            nm = re.search(r'`next:\s*([^`]+)`', line)
+            if nm:
+                node_next = nm.group(1).strip()
+                j += 1
+                continue
+            if line.strip() == '---':
+                j += 1
+                continue
+            text_lines.append(line)
+            j += 1
+        text = '\n'.join(text_lines).strip()
+        text = re.sub(r'\n{3,}', '\n\n', text)
+        nodes[nid] = {
+            'chapter': chapter,
+            'text': text,
+        }
+        if node_variants:
+            nodes[nid]['variants'] = node_variants
+        if nid in MAP_TITLES:
+            nodes[nid]['mapTitle'] = MAP_TITLES[nid]
+        if choices:
+            nodes[nid]['choices'] = choices
+        elif node_next:
+            nodes[nid]['next'] = node_next
+    return nodes
+
+all_nodes = {}
+for f, prefix, chapter in files:
+    all_nodes.update(parse_file(f, chapter))
+
+EXTRA_NODE_EFFECTS = {
+    'p1': {'items': {'铜钱': 1}},
+    'p7': {'flags': ['玉牌被收']},
+    'p9': {'items': {'下界令牌': 1}},
+    'p12': {'flags': ['见过·陆见雪']},
+    'c1_1': {'flags': ['见过·苏晚', '见过·老周']},
+    'c2_1': {'flags': ['见过·阿石']},
+    'c2_12': {'flags': ['见过·沈青梧']},
+    'c2_29': {'flags': ['见过·裴照']},
+    'c2_17': {'realm': '引气', '修为': 5},
+}
+for nid, eff in EXTRA_NODE_EFFECTS.items():
+    if nid in all_nodes:
+        all_nodes[nid]['effect'] = eff
+
+# replace chapter 2 hook with a chapter-end for the vertical slice
+# chapter 2 hook -> chapter end for the playable slice
+if 'c2_32' in all_nodes:
+    if all_nodes['c2_32'].get('next') == 'c3_1':
+        all_nodes['c2_32']['next'] = 'e_ch2'
+    for c in all_nodes['c2_32'].get('choices', []):
+        if c.get('next') == 'c3_1':
+            c['next'] = 'e_ch2'
+
+all_nodes['e_ch2'] = {
+    'chapter': '第二章 · 山雨',
+    'ending': {
+        'type': 'chapter',
+        'title': '洗剑池',
+        'label': '第二章 · 完',
+        'rank': '未完待续',
+        'text': '洗剑池的水很冷。\n\n沈青梧把剑横在池边，剑尖上有一道很细的缺口。她说明天再来，便走了。\n\n你站在池边，听见山里的雨落在石头上，一声一声，像有人在数。\n\n第二章到这里。\n\n第三章《杂役》，从洗剑池开始。',
+        'comment': '他引了气，也第一次看见了别人的剑。',
+    },
+}
+
+# clean empty effect objects
+for n in all_nodes.values():
+    for c in n.get('choices', []):
+        if c['effect'] == {}:
+            del c['effect']
+
+story = {
+    'meta': {
+        'title': '人间问道',
+        'subtitle': '三千世界，四方天地。他是陆家除名的弃子。',
+        'tagline': '修仙 · 问心 · 人间烟火',
+        'version': '0.1',
+        'seal': '问',
+        'realm': '凡人',
+        'age': 19,
+        'theme': 'paper',
+        'startLabel': '入 山',
+        'pathMode': 'sample',
+        'pathSamples': 5000,
+        'zhiSeeds': {
+            '执雨': ['抹碑', '问井', '听雨', '修屋顶', '看过旧宅'],
+            '执人': ['托酒', '问过坟', '坦白', '帮苏晚', '一起找孩子', '买下旧宅', '问苏晚过去'],
+            '执剑': ['作证', '修井', '先救孩子', '救青崖宗弟子', '先验伤'],
+            '执诺': ['多谢成全', '托酒', '留下', '让见雪回去'],
+            '无执': ['沉默', '没回头', '没管', '想走', '问山', '没去旧宅'],
+        },
+    },
+    'stats': [
+        {'key': '修为', 'init': 0, 'min': 0, 'max': 100, 'color': '#7fa88f'},
+        {'key': '道心', 'init': 50, 'min': 0, 'max': 100, 'color': '#d3b073'},
+        {'key': '灵石', 'init': 0, 'min': 0, 'max': 9999, 'color': '#a9906a', 'bar': False},
+    ],
+    'characters': [
+        {'key': '苏晚', 'meet': '见过·苏晚'},
+        {'key': '老周', 'meet': '见过·老周'},
+        {'key': '陆见雪', 'meet': '见过·陆见雪'},
+        {'key': '沈青梧', 'meet': '见过·沈青梧'},
+        {'key': '阿石', 'meet': '见过·阿石'},
+        {'key': '裴照', 'meet': '见过·裴照'},
+    ],
+    'start': 'p1',
+    'nodes': all_nodes,
+}
+
+# emit JS manually (template strings, JSON for effects)
+def obj_js(o):
+    if isinstance(o, dict):
+        return '{' + ', '.join(f"{k}: {obj_js(v)}" for k, v in o.items()) + '}'
+    if isinstance(o, list):
+        return '[' + ', '.join(obj_js(v) for v in o) + ']'
+    if isinstance(o, str):
+        return js(o)
+    if isinstance(o, bool):
+        return 'true' if o else 'false'
+    return str(o)
+
+out = []
+out.append('// 自动生成，不要手改。')
+out.append('// 源文件：PROLOGUE-DRAFT.md / CHAPTER-01-DRAFT.md / CHAPTER-02-DRAFT.md')
+out.append('// 生成：npm run gen:renjian（python3 tools/convert-renjian.py）')
+out.append('const STORY = {')
+out.append('  meta: ' + obj_js(story['meta']) + ',')
+out.append('  stats: ' + obj_js(story['stats']) + ',')
+out.append('  characters: ' + obj_js(story['characters']) + ',')
+out.append("  start: 'p1',")
+out.append('  nodes: {')
+for nid, n in all_nodes.items():
+    out.append(f'    {nid}: {{')
+    out.append('      chapter: ' + js(n.get('chapter', '')) + ',')
+    if 'mapTitle' in n:
+        out.append('      mapTitle: ' + js(n['mapTitle']) + ',')
+    if 'text' in n:
+        out.append('      text: `' + n['text'].replace('`', '\\`').replace('${', '\\${') + '`,')
+    if 'effect' in n:
+        out.append('      effect: ' + obj_js(n['effect']) + ',')
+    if 'variants' in n:
+        out.append('      variants: ' + obj_js(n['variants']) + ',')
+    if 'next' in n:
+        out.append('      next: ' + js(n['next']) + ',')
+    if 'choices' in n:
+        out.append('      choices: [')
+        for c in n['choices']:
+            parts = ['text: ' + js(c['text'])]
+            if c.get('next'):
+                parts.append('next: ' + js(c['next']))
+            if c.get('require'):
+                parts.append('require: ' + js(c['require']))
+            if c.get('hint'):
+                parts.append('hint: ' + js(c['hint']))
+            if c.get('result'):
+                parts.append('result: ' + js(c['result']))
+            if c.get('effect'):
+                parts.append('effect: ' + obj_js(c['effect']))
+            out.append('        { ' + ', '.join(parts) + ' },')
+        out.append('      ],')
+    if 'ending' in n:
+        out.append('      ending: ' + obj_js(n['ending']) + ',')
+    out.append('    },')
+out.append('  },')
+out.append('};')
+
+Path(GAME / 'story.js').write_text('\n'.join(out) + '\n')
+print('nodes', len(all_nodes))
+print('choices', sum(len(n.get('choices', [])) for n in all_nodes.values()))

@@ -1643,6 +1643,19 @@
     return S.flags && S.flags['所执'] ? String(S.flags['所执']) : '未定';
   }
 
+  function zhiTendency(){
+    var seeds = STORY.meta && STORY.meta.zhiSeeds;
+    if(!seeds) return '';
+    var counts = [];
+    for(var z in seeds){
+      var n = 0;
+      (seeds[z] || []).forEach(function(f){ if(S.flags && S.flags[f]) n++; });
+      if(n) counts.push({ z:z, n:n });
+    }
+    counts.sort(function(a, b){ return b.n - a.n; });
+    return counts.slice(0, 2).map(function(x){ return x.z + ' ' + x.n; }).join(' / ');
+  }
+
   function openCharSheet(){
     var chars = (STORY.characters || []).filter(function(c){ return !c.meet || (S.flags && S.flags[c.meet]); });
     var relHtml = chars.length ? chars.map(function(c){
@@ -1679,11 +1692,14 @@
       '</div>';
     }).join('') : '<div class="char-empty">尚无</div>';
 
+    var zhi = zhiValue();
+    var tendency = zhi === '未定' ? zhiTendency() : '';
     var html = '' +
       '<div class="char-sec"><div class="char-h">此刻</div><div class="char-grid">' +
         '<div class="char-kv"><span>境界</span><b>' + esc(S.realm || '凡人') + '</b></div>' +
         '<div class="char-kv"><span>年龄</span><b>' + esc(S.age || 19) + ' 岁</b></div>' +
-        '<div class="char-kv"><span>所执</span><b>' + esc(zhiValue()) + '</b></div>' +
+        '<div class="char-kv"><span>所执</span><b>' + esc(zhi) +
+          (tendency ? '<span class="char-sub">倾向 ' + esc(tendency) + '</span>' : '') + '</b></div>' +
         '<div class="char-kv"><span>道心</span><b>' + esc(S.stats['道心'] != null ? S.stats['道心'] : 0) + '</b></div>' +
         '<div class="char-kv"><span>修为</span><b>' + esc(S.stats['修为'] != null ? S.stats['修为'] : 0) + '</b></div>' +
         '<div class="char-kv"><span>灵石</span><b>' + esc(S.stats['灵石'] != null ? S.stats['灵石'] : 0) + '</b></div>' +
@@ -1692,7 +1708,8 @@
       '<div class="char-sec"><div class="char-h">行囊</div>' + itemHtml + '</div>' +
       '<div class="char-sec"><div class="char-h">声望</div>' + repHtml + '</div>' +
       '<div class="char-sec"><div class="char-h">功法</div>' + skillHtml + '</div>' +
-      '<div class="char-note">关系与行囊会随着选择变化。这里不是数值面板，是他记得的人和东西。</div>';
+      '<div class="char-note">关系与行囊会随着选择变化。这里不是数值面板，是他记得的人和东西。' +
+        (zhi === '未定' ? ' 所执倾向会随选择变化，第五章定型。' : '') + '</div>';
 
     $('#char-sheet-body').innerHTML = html;
     $('#char-sheet').classList.add('is-on');

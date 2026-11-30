@@ -578,6 +578,11 @@ h1.title{
   font-size:12px; color:var(--ink-dim);
 }
 .char-kv b{ font-weight:400; color:var(--ink); }
+.char-sub{
+  display:block; margin-top:2px;
+  font-size:9px; letter-spacing:.06em; font-weight:400;
+  color:var(--ink-faint);
+}
 .char-row{
   display:flex; align-items:baseline; gap:8px;
   padding:7px 0; border-bottom:1px dashed rgba(var(--accent-rgb),.12);

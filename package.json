@@ -10,11 +10,17 @@
     "audit": "node tools/audit-choices.mjs",
     "build": "node tools/build.mjs",
     "check": "node tools/validate.mjs && node tools/build.mjs",
-    "new": "node tools/new-game.mjs"
+    "new": "node tools/new-game.mjs",
+    "gen:renjian": "python3 tools/convert-renjian.py"
   },
   "engines": {
     "node": ">=18"
   },
-  "keywords": ["text-game", "visual-novel", "game-engine", "interactive-fiction"],
+  "keywords": [
+    "text-game",
+    "visual-novel",
+    "game-engine",
+    "interactive-fiction"
+  ],
   "license": "MIT"
 }
