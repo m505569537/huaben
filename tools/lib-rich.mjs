@@ -35,6 +35,12 @@ export function loadGame(id) {
 
 export const MAX_PATHS = 200000;
 
+/** 章节终点带 next 时，它是中转站，不是最终结局。 */
+function chapterNext(story, n) {
+  const nx = n && n.ending && n.ending.type === 'chapter' && n.ending.next;
+  return nx && story.nodes[nx] ? nx : null;
+}
+
 /**
  * 穷举所有通关路径：一边走一边结算数值和标记，用来判断
  * 「这个结局到底够不够得着」「这个选项是不是永远点不到」
@@ -137,6 +143,8 @@ function samplePaths(story, samples) {
       path.add(id);
 
       if (node.ending) {
+        const cn = chapterNext(story, node);
+        if (cn) { id = cn; continue; }
         results.push({
           end: node.ending.title || id,
           stats: st.stats, flags: st.flags, items: st.items,
@@ -278,6 +286,8 @@ export function enumeratePaths(story, options = {}) {
     nextPath.add(id);
 
     if (n.ending) {
+      const cn = chapterNext(story, n);
+      if (cn) { walk(cn, st, nextPath, depth + 1); return; }
       results.push({
         end: n.ending.title || id,
         stats: st.stats,

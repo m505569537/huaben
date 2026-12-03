@@ -44,6 +44,12 @@ export function loadGame(id) {
 export const MAX_PATHS = 200000;
 export const MAX_STATES = 400000;
 
+/** 章节终点带 next 时，它是中转站，不是最终结局。 */
+function chapterNext(story, n) {
+  const nx = n && n.ending && n.ending.type === 'chapter' && n.ending.next;
+  return nx && story.nodes[nx] ? nx : null;
+}
+
 /** 把 effect / require 的结算编译成闭包，两种遍历共用同一套语义 */
 function compile(story) {
   const statKeys = story.stats.map(s => s.key);
@@ -105,7 +111,12 @@ export function countPaths(story, cap = MAX_PATHS) {
     const nextPath = new Set(onPath);
     nextPath.add(id);
 
-    if (n.ending) { count++; return; }
+    if (n.ending) {
+      const cn = chapterNext(story, n);
+      if (cn) { walk(cn, stats, flags, nextPath); return; }
+      count++;
+      return;
+    }
 
     let list = n.choices;
     if (!list && n.next) list = [{ next: n.next }];
@@ -165,7 +176,12 @@ export function exploreStates(story, cap = MAX_STATES) {
     const nextPath = new Set(onPath);
     nextPath.add(id);
 
-    if (n.ending) { results.push({ end: n.ending.title || id, stats }); return; }
+    if (n.ending) {
+      const cn = chapterNext(story, n);
+      if (cn) { walk(cn, stats, flags, nextPath); return; }
+      results.push({ end: n.ending.title || id, stats });
+      return;
+    }
 
     let list = n.choices;
     if (!list && n.next) list = [{ next: n.next }];
@@ -208,6 +224,8 @@ export function extremeStats(story) {
       apply(n.effect, stats, flags);
 
       if (n.ending) {
+        const cn = chapterNext(story, n);
+        if (cn) { id = cn; continue; }
         if (stats[key] < out[key].min) out[key].min = stats[key];
         if (stats[key] > out[key].max) out[key].max = stats[key];
         return;

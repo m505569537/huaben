@@ -14,6 +14,9 @@
 - [x] `story.js` 生成器进仓库：`tools/convert-renjian.py` + `npm run gen:renjian`
 - [x] 第三章《杂役》：洗剑池、断音、阿石、裴照债、药园入口
 - [x] 第四章《药园》：无名碑、观微、阿禾、灵草与赵砚的账
+- [x] 章节终点可继续：`ending.next` / 「继续下一章」/ 不丢档
+- [x] 校验器自动识别富状态剧本，不再只靠 `meta.pathMode`
+- [x] 本地 `serve.sh` 禁缓存，改完引擎刷新即生效
 - [x] 知微 v2 合并回归：6 个结局逐条在浏览器到达
 - [x] CI + GitHub Pages 部署，手机可开
 
@@ -26,7 +29,7 @@
 
 - [x] 走向图小屏默认「收起分支」，手机先看骨架，点「分支卡」再展开
 - [ ] 合并双校验器：`lib.mjs`（状态空间）与 `lib-rich.mjs`（富状态）目前靠 `meta.pathMode` 分流；新富状态游戏忘写 `pathMode` 会走错
-- [ ] `engine.js` / `index.html` 加版本号缓存破坏，减少“看到旧页面”
+- [x] 本地 `serve.sh` 禁缓存；线上 HTML 仍建议硬刷新
 - [ ] 清理 `CHAPTER-01.md` 旧分场表，明确 DRAFT 是源、story.js 是产物
 - [ ] 知微 v2 的截图/README 对齐（部分截图还是旧版）
 

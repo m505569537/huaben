@@ -36,6 +36,22 @@ function idTokens(expr) {
     .filter(t => !RESERVED.has(t));
 }
 
+  /** 剧本里只要出现富状态/变体，就必须走富状态遍历，不能靠作者记得写 pathMode。 */
+  function needsRich(story) {
+    const richKeys = new Set(['items', 'relations', 'rep', 'realm']);
+    for (const n of Object.values(story.nodes || {})) {
+      const boxes = [n.effect, ...((n.choices || []).map(c => c.effect))];
+      for (const box of boxes) {
+        if (box && Object.keys(box).some(k => richKeys.has(k))) return true;
+      }
+      if (n.variants && n.variants.length) return true;
+      for (const c of n.choices || []) {
+        if (c.require && /\b(item|rel|rep)\s*\(/.test(c.require)) return true;
+      }
+    }
+    return false;
+  }
+
 function validateGame(id) {
   const errors = [];
   const warns = [];
@@ -73,6 +89,7 @@ function validateGame(id) {
   for (const [nid, n] of Object.entries(nodes)) {
     const outs = [];
     if (n.next) outs.push(n.next);
+    if (n.ending && n.ending.next) outs.push(n.ending.next);
     (n.choices || []).forEach(c => outs.push(c.next));
     outTargets.set(nid, outs);
     for (const t of outs) {
@@ -91,6 +108,11 @@ function validateGame(id) {
     if (n.ending) {
       if (n.choices || n.next) warns.push(`「${nid}」是结局节点，同时写了出口，出口会被忽略`);
       if (!n.ending.title) errors.push(`结局「${nid}」缺少 title`);
+      if (n.ending.next != null) {
+        if (n.ending.type !== 'chapter') warns.push(`「${nid}」不是章节终点，ending.next 会被忽略`);
+        if (typeof n.ending.next !== 'string' || !nodes[n.ending.next])
+          errors.push(`「${nid}」的 ending.next 指向不存在的节点「${n.ending.next}」`);
+      }
     } else {
       if (!n.text) errors.push(`「${nid}」没有正文 text`);
       if (!n.next && !(n.choices || []).length) errors.push(`「${nid}」没有出口（next / choices / ending 都没有）`);
@@ -186,7 +208,7 @@ function validateGame(id) {
   if (orphans.length) errors.push(`这些节点走不到：${orphans.join(', ')}`);
 
   // ---------- 路径 / 状态空间 ----------
-  const useStateGraph = !(story.meta && (story.meta.pathMode || story.meta.rich));
+  const useStateGraph = !(story.meta && (story.meta.pathMode || story.meta.rich)) && !needsRich(story);
   let results, usedChoices, cycles, truncated, states = 0, paths = null, mode = 'full', ex = null;
 
   if (useStateGraph) {
@@ -234,7 +256,12 @@ function validateGame(id) {
   for (const [nid, n] of endings) {
     const title = n.ending.title || nid;
     if (!seen.has(nid)) errors.push(`结局「${title}」是不可达节点（没有任何 next 指向它）`);
-    else if (!hit.get(title)) errors.push(`结局「${title}」的条件永远满足不了——数值涨不到，或者需要的标记拿不到`);
+  }
+  for (const [nid, n] of endings) {
+    const title = n.ending.title || nid;
+    const isChapterNext = n.ending.type === 'chapter' && n.ending.next;
+    if (isChapterNext) continue; // 章节中转站，不是最终结局
+    if (!hit.get(title)) errors.push(`结局「${title}」的条件永远满足不了——数值涨不到，或者需要的标记拿不到`);
   }
 
   // 永远点不到的选项

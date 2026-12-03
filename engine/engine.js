@@ -12,6 +12,7 @@
   var SEEN_KEY = 'huaben.seen.' + GAME_ID;
 
   var S = { stats:{}, flags:{}, items:{}, relations:{}, rep:{}, node:null, log:[], chapter:'', path:[], realm:'', age:19 };
+  var endNext = null;
   var finishTyping = null;
   var lastPick = null;   // 最近一次抉择前的快照，供结局归因兜底
 
@@ -518,7 +519,15 @@
     SEEN.lastRun = S.path.map(function(p){ return { n:p.n, c:p.c }; });
     SEEN.lastEnding = e.title;
     persistSeen();
-    drop(SAVE_KEY);
+    var chapterNext = isChapter && e.next && STORY.nodes[e.next] ? e.next : null;
+    endNext = chapterNext;
+    if(chapterNext){
+      // 章节终点不丢档：把下一章的起点写进存档，玩家可以继续
+      S.node = chapterNext;
+      save();
+    }else{
+      drop(SAVE_KEY);
+    }
     finishTyping = null;
 
     $('#end-label').textContent = e.label || (isChapter ? '章节 · 完' : '结局');
@@ -528,8 +537,9 @@
     $('#end-text').textContent = e.text || '';
     $('#end-comment').textContent = e.comment || '';
     $('#end-progress').textContent = isChapter
-      ? '本章完 · 下一章待续'
+      ? (chapterNext ? '本章完 · 可继续下一章' : '本章完 · 下一章待续')
       : '已解锁结局 ' + list.length + ' / ' + totalEndings();
+    $('#btn-end-continue').hidden = !chapterNext;
     if(isChapter){
       $('#end-recap').hidden = true;
       $('#end-recap').innerHTML = '';
@@ -540,6 +550,14 @@
     }
     show('scr-end');
     $('#scr-end').scrollTop = 0;
+  }
+
+  function continueChapter(){
+    if(!endNext || !STORY.nodes[endNext]) return;
+    var next = endNext;
+    endNext = null;
+    show('scr-game');
+    goto(next);
   }
 
   /* ---------------- 路程回放 ---------------- */
@@ -1872,6 +1890,7 @@
       newGame();
     });
     $('#btn-continue').addEventListener('click', resume);
+    $('#btn-end-continue').addEventListener('click', continueChapter);
     $('#btn-again').addEventListener('click', newGame);
     $('#btn-end-home').addEventListener('click', toCover);
     $('#btn-home').addEventListener('click', toCover);

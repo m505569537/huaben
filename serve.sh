@@ -22,4 +22,4 @@ echo "地址：${URL}"
 echo "按 Ctrl+C 停止"
 
 ( sleep 1; open "$URL" 2>/dev/null || true ) &
-exec python3 -m http.server "$PORT" --bind 127.0.0.1
+exec python3 tools/http-server.py "$PORT"
