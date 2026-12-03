@@ -127,8 +127,8 @@
     store(SAVE_KEY, JSON.stringify({
       stats: S.stats, flags: S.flags, items: S.items, relations: S.relations, rep: S.rep,
       realm: S.realm, age: S.age, node: S.node,
-      log: S.log.slice(-120), chapter: S.chapter,
-      path: S.path.slice(-400)
+      log: S.log.slice(-300), chapter: S.chapter,
+      path: S.path.slice(-2000)
     }));
     persistSeen();
   }
@@ -251,7 +251,7 @@
       if(k === 'relations'){
         Object.keys(v || {}).forEach(function(n){
           var before = S.relations[n] || 0;
-          var after = clamp(before + v[n], -10, 10);
+          var after = clamp(before + v[n], -100, 100);
           S.relations[n] = after;
           if(after !== before) changes.push({ key:n, d:after - before });
         });
@@ -401,7 +401,7 @@
     S.node = id;
     if(!S.path.length || S.path[S.path.length - 1].n !== id){
       S.path.push({ n:id });
-      if(S.path.length > 400) S.path = S.path.slice(-400);
+      if(S.path.length > 2000) S.path = S.path.slice(-2000);
     }
     markSeenNode(id);
 
@@ -1115,8 +1115,7 @@
       var optRun = currentRun();
       var chosen = optRun.some(function(s){ return s.n === nd.parent && s.c === nd.idx; });
       var taken = !!SEEN.choices[nd.parent + '#' + nd.idx];
-      var parentVisited = !!SEEN.nodes[nd.parent] || optRun.some(function(s){ return s.n === nd.parent; }) || nd.parent === STORY.start;
-      var reveal = taken || chosen || MAP.spoiler || parentVisited;
+      var reveal = taken || chosen || MAP.spoiler;
       var ocls = 'map-node is-option' + (chosen ? ' is-chosen' : '') + (reveal ? '' : ' is-unrevealed');
       var ohtml = '<div class="mn-top"><span class="mn-ch">' + esc(n.chapter || '') + '</span>' +
         '<span class="mn-badge">分支 ' + (CIRCLED[nd.idx] || (nd.idx + 1)) + '</span></div>' +
@@ -1398,6 +1397,13 @@
     var modeBtn = $('#btn-map-mode');
     modeBtn.textContent = MAP.mode === 'run' ? '看全部' : '只看本局';
     modeBtn.disabled = !run.length;
+
+    var tip = document.querySelector('.map-tip');
+    if(tip){
+      tip.textContent = MAP.expandBranches
+        ? '每个选项一张分支卡 · 点卡片看结果'
+        : '点【分支卡】展开选项结果 · 点节点看详情';
+    }
   }
 
   function locateMapCurrent(graph){
@@ -1525,6 +1531,7 @@
     if(MAP.returnTo === 'game' && !S.node) MAP.returnTo = 'title';
     MAP.mode = 'all';
     MAP.spoiler = false;
+    MAP.expandBranches = !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
     show('scr-map');
     renderMap();
   }
@@ -1546,8 +1553,7 @@
       var runO = currentRun();
       var chosenO = runO.some(function(s){ return s.n === gnode.parent && s.c === gnode.idx; });
       var takenO = !!SEEN.choices[gnode.parent + '#' + gnode.idx];
-      var parentO = !!SEEN.nodes[gnode.parent] || runO.some(function(s){ return s.n === gnode.parent; }) || gnode.parent === STORY.start;
-      var revealO = takenO || chosenO || MAP.spoiler || parentO;
+      var revealO = takenO || chosenO || MAP.spoiler;
       $('#map-sheet-title').textContent = gnode.n.mapTitle || '分支';
       $('#map-sheet-body').innerHTML = revealO
         ? '<div class="md-ch">' + esc(gnode.n.chapter || '') + '</div>' +
@@ -1628,11 +1634,11 @@
 
   /* ---------------- 人物 · 行囊 ---------------- */
   function relLabel(v){
-    if(v >= 80) return '生死';
-    if(v >= 50) return '知交';
+    if(v >= 15) return '生死';
+    if(v >= 8) return '知交';
     if(v >= 1) return '相识';
-    if(v >= -9) return '陌路';
-    if(v >= -49) return '有隙';
+    if(v >= -7) return '陌路';
+    if(v >= -14) return '有隙';
     return '敌意';
   }
 
@@ -1745,7 +1751,7 @@
     S.age = d.age || (STORY.meta.age || 19);
     S.log = d.log || [];
     S.chapter = d.chapter || '';
-    S.path = Array.isArray(d.path) ? d.path.filter(function(p){ return p && p.n && STORY.nodes[p.n]; }).slice(-400) : [];
+    S.path = Array.isArray(d.path) ? d.path.filter(function(p){ return p && p.n && STORY.nodes[p.n]; }).slice(-2000) : [];
     if(!S.path.length || S.path[S.path.length - 1].n !== (d.node || STORY.start)){
       if(d.node && STORY.nodes[d.node]) S.path.push({ n:d.node });
     }
