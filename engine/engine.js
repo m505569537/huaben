@@ -176,7 +176,7 @@
       return !!new Function(keys.join(','), '"use strict";return (' + expr + ');')(...vals);
     }catch(e){
       console.warn('[话本] 条件写错了：' + expr, e);
-      return true;
+      return false;
     }
   }
 
