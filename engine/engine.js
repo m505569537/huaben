@@ -909,18 +909,28 @@
     while((m = reHas.exec(expr))){
       if((bag.flags || []).indexOf(m[1]) < 0) return false;
     }
+    var reRich = /\b(item|rel|rep)\(\s*['"]([^'"]+)['"]\s*\)\s*(>=|<=|==|>|<)\s*(-?\d+)/g;
+    while((m = reRich.exec(expr))){
+      var box = m[1] === 'item' ? 'items' : (m[1] === 'rel' ? 'relations' : 'rep');
+      var v = (bag[box] && bag[box][m[2]]) || 0;
+      var b = +m[4];
+      if(m[3] === '>=' && !(v >= b)) return false;
+      if(m[3] === '<=' && !(v <= b)) return false;
+      if(m[3] === '==' && !(v === b)) return false;
+      if(m[3] === '>' && !(v > b)) return false;
+      if(m[3] === '<' && !(v < b)) return false;
+    }
     var reNum = /([^\s&|()<>!=]+)\s*(>=|<=|==|>|<)\s*(-?\d+)/g;
     while((m = reNum.exec(expr))){
       var k = m[1];
       if(!bag.stats || bag.stats[k] == null) return false;
-      var a = +bag.stats[k], b = +m[3];
-      if(m[2] === '>=' && !(a >= b)) return false;
-      if(m[2] === '<=' && !(a <= b)) return false;
-      if(m[2] === '==' && !(a === b)) return false;
-      if(m[2] === '>' && !(a > b)) return false;
-      if(m[2] === '<' && !(a < b)) return false;
+      var a = +bag.stats[k], c = +m[3];
+      if(m[2] === '>=' && !(a >= c)) return false;
+      if(m[2] === '<=' && !(a <= c)) return false;
+      if(m[2] === '==' && !(a === c)) return false;
+      if(m[2] === '>' && !(a > c)) return false;
+      if(m[2] === '<' && !(a < c)) return false;
     }
-    if(/\brel\(|\bitem\(|\brep\(/.test(expr)) return false;
     return true;
   }
 
@@ -1444,6 +1454,54 @@
     });
   }
 
+  var MAP_OPTION_H = 118;
+
+  function mountVisibleMapCards(){
+    var graph = MAP.graph;
+    if(!graph) return;
+    var body = $('#map-body');
+    if(!body) return;
+    var top = body.scrollTop - body.clientHeight;
+    var bottom = body.scrollTop + body.clientHeight * 2;
+    graph.ids.forEach(function(id){
+      var nd = graph.nodes[id];
+      if(!nd || nd.type !== 'option' || !nd.el) return;
+      var visible = (nd.y + nd.h >= top) && (nd.y <= bottom);
+      if(visible && !nd.mounted){
+        var res = mapCardHTML(nd, MAP.snaps || {});
+        nd.el.className = res.cls;
+        nd.el.innerHTML = res.html;
+        nd.el.tabIndex = 0;
+        nd.el.dataset.id = id;
+        (function(nid){
+          nd.el.onclick = function(){ openMapDetail(nid); };
+          nd.el.onkeydown = function(ev){
+            if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); openMapDetail(nid); }
+          };
+        })(id);
+        nd.mounted = true;
+      }else if(!visible && nd.mounted){
+        nd.el.innerHTML = '';
+        nd.el.onclick = null;
+        nd.el.onkeydown = null;
+        nd.el.tabIndex = -1;
+        nd.mounted = false;
+      }
+    });
+    applyMapState(graph);
+  }
+
+  function bindMapScroll(){
+    var body = $('#map-body');
+    if(body && !body.dataset.scrollBound){
+      body.dataset.scrollBound = '1';
+      body.addEventListener('scroll', function(){
+        if(!MAP.graph) return;
+        mountVisibleMapCards();
+      }, { passive:true });
+    }
+  }
+
   function renderMap(){
     var canvas = $('#map-canvas');
     if(!canvas) return;
@@ -1476,25 +1534,38 @@
       };
     }
 
+    MAP.snaps = snaps;
     var nodeEls = [];
     graph.ids.forEach(function(id){
       var nd = graph.nodes[id];
-      var res = mapCardHTML(nd, snaps);
       var el = document.createElement('div');
-      el.className = res.cls;
       el.style.width = nd.w + 'px';
       el.style.visibility = 'hidden';
-      el.innerHTML = res.html;
-      el.tabIndex = 0;
-      el.dataset.id = id;
-      el.addEventListener('click', function(){ openMapDetail(id); });
-      el.addEventListener('keydown', function(ev){
-        if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); openMapDetail(id); }
-      });
+      if(nd.type === 'option'){
+        // 选项卡占位：只渲染视口附近的卡，避免一次生成几百张
+        el.className = 'map-node is-option';
+        el.style.height = MAP_OPTION_H + 'px';
+        nd.h = MAP_OPTION_H;
+        nd.mounted = false;
+        el.tabIndex = -1;
+      }else{
+        var res = mapCardHTML(nd, snaps);
+        el.className = res.cls;
+        el.innerHTML = res.html;
+        el.tabIndex = 0;
+        el.dataset.id = id;
+        el.addEventListener('click', function(){ openMapDetail(id); });
+        el.addEventListener('keydown', function(ev){
+          if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); openMapDetail(id); }
+        });
+        nd.h = 0;
+      }
       canvas.appendChild(el);
       nd.el = el;
-      nd.h = el.offsetHeight;
-      nd.w = el.offsetWidth;
+      if(nd.type !== 'option'){
+        nd.h = el.offsetHeight;
+        nd.w = el.offsetWidth;
+      }
       nodeEls.push(nd);
     });
 
@@ -1537,7 +1608,9 @@
     canvas.insertBefore(svg, canvas.firstChild);
     drawMapEdges(svg, graph);
 
+    bindMapScroll();
     applyMapState(graph);
+    mountVisibleMapCards();
     updateMapHeader();
 
     setTimeout(function(){ locateMapCurrent(graph); }, 80);

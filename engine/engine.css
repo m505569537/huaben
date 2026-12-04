@@ -428,6 +428,7 @@ h1.title{
   border-style:dashed;
   border-color:rgba(var(--accent-rgb),.24);
   background:linear-gradient(180deg, rgba(var(--white-rgb),.02), rgba(var(--white-rgb),.006));
+  height:118px; overflow:hidden;
 }
 .map-node.is-option.is-chosen{
   border-style:solid;
