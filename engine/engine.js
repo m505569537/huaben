@@ -135,8 +135,24 @@
   }
   function hasSave(){ return !!read(SAVE_KEY); }
 
+  function migrateSaveAliases(d){
+    if(!d) return d;
+    var a = STORY.meta && STORY.meta.saveAliases;
+    if(!a) return d;
+    ['flags', 'relations', 'rep'].forEach(function(box){
+      var map = a[box];
+      if(!map || !d[box]) return;
+      Object.keys(map).forEach(function(oldKey){
+        if(d[box][oldKey] == null) return;
+        if(d[box][map[oldKey]] == null) d[box][map[oldKey]] = d[box][oldKey];
+        delete d[box][oldKey];
+      });
+    });
+    return d;
+  }
+
   function readSave(){
-    try{ return JSON.parse(read(SAVE_KEY) || 'null'); }catch(e){ return null; }
+    try{ return migrateSaveAliases(JSON.parse(read(SAVE_KEY) || 'null')); }catch(e){ return null; }
   }
 
   function endings(){

@@ -84,6 +84,22 @@ function validateGame(id) {
   }
   if (!nodes[story.start]) errors.push(`start 指向不存在的节点：${story.start}`);
 
+  // 人物表：关系键必须是 characters 里登记过的人
+  const charKeys = new Set();
+  for (const c of story.characters || []) {
+    if (!c || typeof c.key !== 'string' || !c.key) {
+      errors.push('characters 里有缺少 key 的条目');
+      continue;
+    }
+    if (charKeys.has(c.key)) errors.push(`characters 里「${c.key}」重复登记`);
+    charKeys.add(c.key);
+  }
+  const aliases = (story.meta && story.meta.saveAliases) || {};
+  for (const [oldKey, newKey] of Object.entries(aliases.relations || {})) {
+    if (!charKeys.has(newKey)) errors.push(`saveAliases.relations 的「${newKey}」不在 characters 里`);
+    if (!oldKey) errors.push('saveAliases.relations 有空键');
+  }
+
   // ---------- 逐节点 ----------
   const outTargets = new Map();
   for (const [nid, n] of Object.entries(nodes)) {
@@ -136,6 +152,8 @@ function validateGame(id) {
           } else {
             for (const n of Object.keys(box)) {
               if (typeof box[n] !== 'number') errors.push(`${where} 的 ${k}.${n} 应该是数字`);
+              if (k === 'relations' && !charKeys.has(n))
+                errors.push(`${where} 的关系键「${n}」不在 characters 表里`);
             }
           }
           continue;
