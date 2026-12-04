@@ -972,7 +972,18 @@
     var optionIds = [];
     ids.forEach(function(id){
       var n = nodes[id];
-      if(n.ending) return;
+      if(n.ending){
+        // 章节终点不是地图终点：ending.next 是下一章的起点，必须接上，
+        // 否则第五、六、七章会被算成没有入边的“顶层”，和序章并排。
+        if(n.ending.next && nodeMap[n.ending.next]){
+          edges.push({
+            from: id, to: n.ending.next, idx: null,
+            c: { next: n.ending.next }, bag: { flags: [], events: [], stats: {}, items: {}, relations: {}, rep: {} },
+            label: '继续'
+          });
+        }
+        return;
+      }
       var outs = n.choices
         ? n.choices.map(function(c, i){ return { c:c, i:i }; })
         : [{ c:{ next:n.next }, i:null }];
