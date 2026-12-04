@@ -20,6 +20,9 @@
 - `CHAPTER-08-DRAFT.md`
 - `CHAPTER-09-DRAFT.md`
 - `CHAPTER-10-DRAFT.md`
+- CHAPTER-13-DRAFT.md
+- CHAPTER-12-DRAFT.md
+- CHAPTER-11-DRAFT.md
 
 改完 Markdown 后，在仓库根目录运行：
 

@@ -426,7 +426,7 @@
     paintHUD();
     changes.forEach(toast);
 
-    if(node.ending){ showEnding(node.ending); return; }
+    if(node.ending){ showEnding(node.ending, node); return; }
 
     if(node.chapter) setChapter(node.chapter);
     S.log.push({ ch: S.chapter, text: bodyText });
@@ -525,7 +525,7 @@
   }
 
   /* ---------------- 结局 ---------------- */
-  function showEnding(e){
+  function showEnding(e, node){
     var isChapter = e.type === 'chapter';
     var list = endings();
     if(!isChapter && list.indexOf(e.title) === -1){
@@ -550,7 +550,11 @@
     $('#end-title').textContent = e.title || '';
     $('#end-rank').textContent = e.rank || '';
     $('#end-rank').style.display = e.rank ? '' : 'none';
-    $('#end-text').textContent = e.text || '';
+    var epilogue = '';
+    ((node && node.variants) || []).forEach(function(v){
+      if(v && !v.replace && v.text && cond(v.require)) epilogue += (epilogue ? '\n\n' : '') + v.text;
+    });
+    $('#end-text').textContent = (e.text || '') + (epilogue ? '\n\n' + epilogue : '');
     $('#end-comment').textContent = e.comment || '';
     $('#end-progress').textContent = isChapter
       ? (chapterNext ? '本章完 · 可继续下一章' : '本章完 · 下一章待续')
