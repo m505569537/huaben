@@ -100,6 +100,29 @@ function validateGame(id) {
     if (!oldKey) errors.push('saveAliases.relations 有空键');
   }
 
+  const records = (story.meta && story.meta.records) || {};
+  for (const group of ['friends', 'enemies']) {
+    const list = records[group];
+    if (list == null) continue;
+    if (!Array.isArray(list)) {
+      errors.push(`meta.records.${group} 应该是数组`);
+      continue;
+    }
+    list.forEach((r, i) => {
+      const where = `meta.records.${group}[${i + 1}]`;
+      if (!r || !r.name || !r.text) errors.push(`${where} 缺少 name/text`);
+      if (r && r.name && !charKeys.has(r.name))
+        errors.push(`${where} 的「${r.name}」不在 characters 里`);
+      if (r && r.require) {
+        try {
+          new Function('has', 'item', 'rel', 'rep', ...statKeys, 'return (' + r.require + ')');
+        } catch (e) {
+          errors.push(`${where} 的 require 写法有误：${e.message}`);
+        }
+      }
+    });
+  }
+
   // ---------- 逐节点 ----------
   const outTargets = new Map();
   for (const [nid, n] of Object.entries(nodes)) {

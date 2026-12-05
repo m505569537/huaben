@@ -560,7 +560,9 @@
       ? (chapterNext ? '本章完 · 可继续下一章' : '本章完 · 下一章待续')
       : '已解锁结局 ' + list.length + ' / ' + totalEndings();
     $('#btn-end-continue').hidden = !chapterNext;
+    $('#btn-end-records').hidden = isChapter || !(STORY.meta && STORY.meta.records);
     if(isChapter){
+      $('#records-sheet').classList.remove('is-on');
       $('#end-recap').hidden = true;
       $('#end-recap').innerHTML = '';
       $('#btn-end-recap').hidden = true;
@@ -1843,6 +1845,29 @@
     $('#char-sheet').classList.add('is-on');
   }
 
+  /* ---------------- 故人录 ---------------- */
+  function openRecords(){
+    var rec = STORY.meta && STORY.meta.records;
+    if(!rec) return;
+    var seen = {};
+    var html = '';
+    [['friends', '故 人'], ['enemies', '敌 友']].forEach(function(pair){
+      var key = pair[0], title = pair[1];
+      var items = rec[key] || [];
+      var block = '';
+      items.forEach(function(r){
+        if(!r || !r.name || seen[r.name]) return;
+        if(r.require && !cond(r.require)) return;
+        seen[r.name] = 1;
+        block += '<div class="record-card"><div class="record-name">' + r.name +
+          '</div><div class="record-text">' + (r.text || '') + '</div></div>';
+      });
+      if(block) html += '<div class="record-section">' + title + '</div>' + block;
+    });
+    $('#records-body').innerHTML = html || '<div class="record-empty">还没有故人。</div>';
+    $('#records-sheet').classList.add('is-on');
+  }
+
   /* ---------------- 流程 ---------------- */
   function newGame(){
     S.stats = {}; S.flags = {}; S.items = {}; S.relations = {}; S.rep = {};
@@ -2060,6 +2085,10 @@
     });
     $('#btn-char-sheet-close').addEventListener('click', function(){
       $('#char-sheet').classList.remove('is-on');
+    });
+    $('#btn-end-records').addEventListener('click', openRecords);
+    $('#btn-records-close').addEventListener('click', function(){
+      $('#records-sheet').classList.remove('is-on');
     });
 
     // 刷新/关页前再落一次盘

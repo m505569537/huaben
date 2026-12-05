@@ -944,3 +944,25 @@ body[data-theme="paper"] .code-box{ background:rgba(255,252,245,.7); }
 @media (min-height:760px){
   .prose{ font-size:17px; }
 }
+
+
+/* ================= 故人录 ================= */
+#records-sheet .sheet-body{ padding:18px 20px 24px; }
+.record-section{
+  margin:4px 0 10px; font-size:10.5px; letter-spacing:.28em;
+  color:var(--gold); opacity:.8;
+}
+.record-card{
+  margin:0 0 10px; padding:12px 14px;
+  border:1px solid var(--line); border-radius:3px;
+  background:rgba(var(--white-rgb),.025);
+}
+.record-name{ font-size:14px; letter-spacing:.12em; color:var(--title); }
+.record-text{
+  margin-top:6px; font-size:12.5px; line-height:1.85;
+  color:var(--ink-dim);
+}
+.record-empty{
+  padding:28px 0; text-align:center;
+  font-size:12px; letter-spacing:.18em; color:var(--ink-faint);
+}

@@ -159,6 +159,34 @@ meta: {
 - 只影响面板显示，不参与条件；不要把倾向当成最终 `所执`。
 - 真正锁定由剧情写 `effect: { flags: ['所执·执剑'] }`；面板会显示“执剑”，`zhiSeeds` 不再显示。
 
+### 结局 variants 与故人录
+
+结局节点也支持 `variants`；引擎会把匹配的 `text` 追加到结局正文后面：
+
+```js
+ending: { type: 'main', title: '人间道', text: '……' },
+variants: [
+  { require: "has('父亲死')", text: '故人录 · 陆承渊：死了。' },
+]
+```
+
+`meta.records` 给结局页的“故人录 / 敌友录”面板提供卡片：
+
+```js
+meta: {
+  records: {
+    friends: [
+      { name: '苏晚', require: "rel('苏晚')>=8", text: '晚来酒肆还开着。' },
+    ],
+    enemies: [
+      { name: '陆玄机', require: "has('陆玄机死')", text: '他死了。' },
+    ],
+  },
+}
+```
+
+同名卡片只显示第一条匹配项；`require` 可省略。校验器会检查名字是否在 `characters` 表里。
+
 ### 旧存档迁移
 
 角色改名、关系键改名后，旧存档会找不到人。可以在 `meta.saveAliases` 里做一次性迁移：
