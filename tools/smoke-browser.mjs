@@ -156,5 +156,39 @@ for (const name of ['苏晚', '陆玄机', '敌 友']) {
 }
 console.log('ok: 人间道 + 故人录');
 console.log('records\n' + records.split('\n').slice(0, 12).join('\n'));
+
+async function runCase(label, node, overrides, choice, expected) {
+  const s = JSON.parse(JSON.stringify(save));
+  s.node = node;
+  Object.assign(s, overrides || {});
+  await ev(`localStorage.setItem('huaben.save.renjian', ${JSON.stringify(JSON.stringify(s))})`);
+  await cdp('Page.reload', { ignoreCache: true });
+  await sleep(900);
+  await waitFor(`!!document.querySelector('#btn-continue') && !document.querySelector('#btn-continue').hidden`);
+  await ev(`document.querySelector('#btn-continue').click()`);
+  await sleep(700);
+  const hit = await ev(`(() => {
+    const b = [...document.querySelectorAll('.choice')].find(x => !x.classList.contains('is-locked') && x.textContent.includes(${JSON.stringify(choice)}));
+    if (!b) return false;
+    b.click(); return true;
+  })()`);
+  if (!hit) throw new Error(label + ': choice not found: ' + choice);
+  await sleep(700);
+  const got = await ev(`document.querySelector('#end-title').textContent`);
+  if (got !== expected) throw new Error(label + ': expected ' + expected + ', got ' + got);
+  console.log('ok: ' + label + ' -> ' + got);
+}
+
+await runCase('人物结局', 'c13_5', { relations: { 苏晚: 8, 沈青梧: 8, 阿萤: 8, 裴照: 8, 陆见雪: 7 } }, '回青溪，和苏晚开酒肆。', '人间烟火');
+await runCase('隐藏结局', 'c13_6', {
+  stats: { 修为: 30, 道心: 95, 灵石: 0 },
+  flags: { ...save.flags, '所执·执雨': true },
+  items: { 铜钱: 1 },
+  relations: { 苏晚: 8, 沈青梧: 8, 阿萤: 8, 裴照: 8, 陆见雪: 7 },
+}, '把铜钱放在母亲碑前。', '一文钱');
+await runCase('失败结局', 'c13_6', {
+  stats: { 修为: 30, 道心: 60, 灵石: 0 },
+}, '放弃。', '道消');
+
 clean();
 process.exit(0);

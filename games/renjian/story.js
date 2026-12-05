@@ -5132,7 +5132,11 @@ const STORY = {
       text: `雨停了。
 
 她说：“明天还来吗？”`,
-      next: "c13_3",
+      choices: [
+        { text: "留下来吃一碗面。", next: "c13_3", result: "你坐下来。苏晚把面放在你面前，自己坐在对面。", effect: {flags: ["苏晚面"], relations: {苏晚: 1}} },
+        { text: "帮她关店。", next: "c13_3", result: "你把门板一块一块上好。苏晚在门里看着你。", effect: {flags: ["帮苏晚关店"], relations: {苏晚: 1}} },
+        { text: "走。", next: "c13_3", result: "你走到雨里。苏晚没有留你。", effect: {flags: ["离开苏晚"]} },
+      ],
     },
     c13_2b4: {
       chapter: "第十三章 · 人间",
@@ -5153,7 +5157,11 @@ const STORY = {
       text: `后山的屋门开着。
 
 窗台上有一盏灯。`,
-      next: "c13_3",
+      choices: [
+        { text: "给新剑取个名字。", next: "c13_3", result: "你说：‘叫青溪。’沈青梧把剑翻过来，看了很久。", effect: {flags: ["沈剑名"], relations: {沈青梧: 1}} },
+        { text: "在后山住一晚。", next: "c13_3", result: "你留下。夜里剑声停了。", effect: {flags: ["留屋"], relations: {沈青梧: 1}} },
+        { text: "下山。", next: "c13_3", result: "你往山下走。沈青梧没有送。", effect: {flags: ["离开青崖"]} },
+      ],
     },
     c13_2c4: {
       chapter: "第十三章 · 人间",
@@ -5174,7 +5182,11 @@ const STORY = {
       text: `他把招牌翻回去。
 
 “明天营业。”`,
-      next: "c13_3",
+      choices: [
+        { text: "喝完最后一杯。", next: "c13_3", result: "你把杯子放下。裴照又给你倒了一杯。", effect: {flags: ["裴照酒"], relations: {裴照: 1}} },
+        { text: "帮他挂牌。", next: "c13_3", result: "你把‘营业’挂上去。裴照在门里笑。", effect: {flags: ["帮裴照挂牌"], relations: {裴照: 1}} },
+        { text: "走。", next: "c13_3", result: "你走出西街。裴照没有送。", effect: {flags: ["离开裴照"]} },
+      ],
     },
     c13_2d4: {
       chapter: "第十三章 · 人间",
@@ -5195,7 +5207,11 @@ const STORY = {
       text: `她把家主的印推到你面前。
 
 你没有接。`,
-      next: "c13_3",
+      choices: [
+        { text: "接下家主印。", next: "c13_3", result: "你把印拿起来。见雪松了一口气。", effect: {flags: ["见雪印"], relations: {陆见雪: 1}} },
+        { text: "不接印。", next: "c13_3", result: "你把印推回去。见雪没有收回手。", effect: {flags: ["没接印"], relations: {陆见雪: 1}} },
+        { text: "走。", next: "c13_3", result: "你走出陆家。见雪没有追。", effect: {flags: ["离开陆家"]} },
+      ],
     },
     c13_3: {
       chapter: "第十三章 · 人间",
@@ -5323,12 +5339,13 @@ const STORY = {
     e_suwan: {
       chapter: "第十三章 · 人间",
       text: ``,
-      variants: [{require: "has('苏晚知道')", text: "她知道你是修士。她还是会让你洗碗。"}, {require: "item('铜钱')>=1", text: "她把母亲的铜钱串在门帘上。"}],
+      variants: [{require: "has('苏晚知道')", text: "她知道你是修士。她还是会让你洗碗。"}, {require: "item('铜钱')>=1", text: "她把母亲的铜钱串在门帘上。"}, {require: "has('苏晚面')", text: "她每天早上给你留一碗面。面会坨，她不管。"}, {require: "has('帮苏晚关店')", text: "你每天最后一个关店。她先上楼，灯给你留着。"}, {require: "has('离开苏晚')", text: "你走了。她还在青溪，酒肆还开着。"}],
       ending: {type: "character", title: "人间烟火", label: "人物结局 · 苏晚", rank: "人间烟火", text: "你留在青溪。\n\n酒肆的招牌重新挂起来。苏晚会老，你不会。她从来不问这件事。\n\n你每天擦碗，算账，听雨。偶尔有人来问修仙，你就说：先学会好好吃饭。", comment: "他留在人间，和一个会老的人一起。"},
     },
     e_shen: {
       chapter: "第十三章 · 人间",
       text: ``,
+      variants: [{require: "has('沈剑名')", text: "新剑叫青溪。她练剑的时候，会先叫一声剑名。"}, {require: "has('留屋')", text: "你在后山住了一晚。第二天她练剑，没有赶你。"}, {require: "has('离开青崖')", text: "你下山了。她站在山门口，没有送。"}],
       ending: {type: "character", title: "剑心不改", label: "人物结局 · 沈青梧", rank: "剑心不改", text: "你留在青崖宗。\n\n沈青梧重建了宗门，弟子不多。她每天练剑，剑声还是那么直。\n\n后山有一间屋，门没有锁。你偶尔去住一晚，第二天就走。", comment: "她没有留住他，只给他留了一间屋。"},
     },
     e_aying: {
@@ -5339,11 +5356,13 @@ const STORY = {
     e_peizhao: {
       chapter: "第十三章 · 人间",
       text: ``,
+      variants: [{require: "has('裴照酒')", text: "他每天给你留最后一杯。你不喝，他就自己喝。"}, {require: "has('帮裴照挂牌')", text: "招牌是你挂的。他一直没有换。"}, {require: "has('离开裴照')", text: "你走了。铺子还开着，招牌还是很难吃。"}],
       ending: {type: "character", title: "江湖夜雨", label: "人物结局 · 裴照", rank: "江湖夜雨", text: "你和裴照开了间小铺子。\n\n招牌菜很难吃。他欠的债还清了，腿没有了，嘴还是那么贫。\n\n他给你留了一间房，永远不收钱。", comment: "他活下来，开了一间很难吃的店。"},
     },
     e_lujianxue: {
       chapter: "第十三章 · 人间",
       text: ``,
+      variants: [{require: "has('见雪印')", text: "家主印在你手里放过一晚。第二天你还给了她。"}, {require: "has('没接印')", text: "印一直在她手里。她再也没有提。"}, {require: "has('离开陆家')", text: "你走了。陆家的门还开着。"}],
       ending: {type: "character", title: "陆氏新主", label: "人物结局 · 陆见雪", rank: "陆氏新主", text: "你留在陆家，帮见雪。\n\n她废了取灵旧规，陆家乱了一阵。她撑住了。\n\n你没有当家主。你只是在她需要的时候，站在她身后。", comment: "她成了陆家的新主，他在暗处帮她一次。"},
     },
     e_walk: {
