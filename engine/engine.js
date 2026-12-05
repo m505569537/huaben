@@ -145,7 +145,8 @@
       Object.keys(map).forEach(function(oldKey){
         if(d[box][oldKey] == null) return;
         if(d[box][map[oldKey]] == null) d[box][map[oldKey]] = d[box][oldKey];
-        delete d[box][oldKey];
+        // flags 只复制不删除：旧存档需要它，新存档里的“见过·陆玄机”是老祖本人
+        if(box !== 'flags') delete d[box][oldKey];
       });
     });
     return d;

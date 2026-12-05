@@ -11,7 +11,8 @@
     "build": "node tools/build.mjs",
     "check": "node tools/validate.mjs && node tools/build.mjs",
     "new": "node tools/new-game.mjs",
-    "gen:renjian": "python3 tools/convert-renjian.py"
+    "gen:renjian": "python3 tools/convert-renjian.py",
+    "smoke": "node tools/smoke-browser.mjs"
   },
   "engines": {
     "node": ">=18"

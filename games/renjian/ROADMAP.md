@@ -39,7 +39,7 @@
 ## P0 · 下一步
 
 - [x] 体量补齐：550 / 550
-- [ ] 自动化浏览器 smoke：目前仍是人工 ego-browser 回归
+- [x] 自动化浏览器 smoke：`npm run smoke` 启动 server + headless Chrome，走终章并打开故人录
 
 ## P1 · 体验与维护
 
